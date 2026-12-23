@@ -53,7 +53,7 @@ html:not(.js) .bar { position: absolute; background: var(--black); }
 ::view-transition-group(sweep) { transform-origin: 50% 50%; } ::view-transition-old(sweep), ::view-transition-new(sweep) { animation: none; height: 100%; width: 100%; overflow: visible; object-fit: fill; }
 
 /* hero */
-.hero { position: relative; height: 100svh; min-height: 600px; background: var(--black); color: #fff; overflow: hidden; touch-action: pan-y; cursor: ew-resize; }
+.hero { position: relative; height: 100svh; min-height: 600px; background: var(--black); color: #fff; overflow: hidden; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hero-fallback { position: absolute; inset: 0; } .hero-fallback img { width: 100%; height: 100%; object-fit: contain; object-position: right 40%; } .gl .hero-fallback { display: none; } .no-gl .cmp { display: none; }
 .js:not(.no-gl) .hero-fallback { visibility: hidden; }

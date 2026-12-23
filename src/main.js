@@ -36,30 +36,44 @@ async function hero() {
   root.classList.add('gl');
 
   const { u, pose } = gl, vis = inView(sec), bar = u.uBar.value;
-  const ctl = { mode: 'intro', target: 50, touched: false };
+  const ctl = { mode: 'intro', target: 50 }, wide = [0, 0];
+  onLang(() => { wide[0] = tagL.offsetWidth; wide[1] = tagR.offsetWidth; });
   const spanX = (pct) => { const r = gl.rect, [W] = gl.size(), a = Math.max(24, r.x + r.z * 0.02), b = Math.min(W - 24, r.x + r.z * 0.97); return a + ((b - a) * pct) / 100; };
   const pctX = (x) => { const a = spanX(0), b = spanX(100); return gsap.utils.clamp(0, 100, ((x - a) / (b - a)) * 100); };
   const place = () => {
     const s = u.uSlant.value, n = Math.hypot(1, s), half = u.uLen.value / 2, x = bar.x - (half * s) / n, y = bar.y + half / n;
     tagL.style.transform = `translate(${x - 16}px, ${y - 30}px) translateX(-100%)`; tagR.style.transform = `translate(${x + 22}px, ${y - 30}px)`;
+    // a label with no room left at the edge of the screen fades out
+    tagL.style.opacity = gsap.utils.clamp(0, 1, (x - 16 - wide[0]) / 24); tagR.style.opacity = gsap.utils.clamp(0, 1, (gl.size()[0] - x - 22 - wide[1]) / 24);
   };
   gsap.ticker.add((t) => {
     if (!vis.on) return;
     if (ctl.mode === 'free') {
-      const sway = ctl.touched || still ? 0 : Math.sin(t * 0.9) * 5;
-      bar.x += (spanX(ctl.target + sway) - bar.x) * (still ? 1 : 0.11);
+      bar.x += (spanX(ctl.target) - bar.x) * (still ? 1 : 0.11);
+      const v = Math.round(ctl.target); if (+range.value !== v) range.value = v;
       place();
     }
     gl.render(t);
   });
   addEventListener('resize', () => { gl.resize(); });
 
-  range.addEventListener('input', () => { ctl.touched = true; ctl.target = +range.value; });
-  const follow = (e) => { if (ctl.mode !== 'free') return; ctl.touched = true; ctl.target = pctX(e.clientX - (bar.y - e.clientY + sec.getBoundingClientRect().top) * -u.uSlant.value * -1); range.value = ctl.target; };
-  sec.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) follow(e); });
-  sec.addEventListener('pointerdown', (e) => { if (!e.target.closest('a')) follow(e); });
+  // the light travels over the car by itself; any touch takes it over, and it sets off again once left alone
+  let auto = null, idle = null, held = false;
+  const sweep = (to, wait = 0.9) => { auto = gsap.to(ctl, { target: to, delay: wait, duration: 0.9 + (Math.abs(to - ctl.target) / 100) * 3.2, ease: 'sine.inOut', onComplete: () => sweep(to > 50 ? 4 : 96) }); };
+  const hold = () => { auto?.kill(); idle?.kill(); auto = idle = null; };
+  const leave = (wait) => { hold(); if (!still && !held && ctl.mode === 'free') idle = gsap.delayedCall(wait, () => sweep(ctl.target > 50 ? 4 : 96, 0)); };
+  const glow = (value) => gsap.to(u.uGlow, { value, duration: 0.25, overwrite: true });
 
-  const free = () => { ctl.mode = 'free'; pose.on = false; u.uClip.value = 0; root.classList.add('intro-done'); };
+  const follow = (e) => { hold(); ctl.target = pctX(e.clientX - (bar.y - e.clientY + sec.getBoundingClientRect().top) * u.uSlant.value); };
+  sec.addEventListener('pointerdown', (e) => { if (ctl.mode !== 'free' || !e.isPrimary || e.button || e.target.closest('a')) return; held = true; glow(1.6); follow(e); });
+  sec.addEventListener('pointermove', (e) => { if (ctl.mode !== 'free' || !e.isPrimary || !(held || e.pointerType === 'mouse')) return; follow(e); leave(2.2); });
+  sec.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') leave(0.8); });
+  const drop = () => { if (!held) return; held = false; glow(1); leave(2.2); };
+  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  range.addEventListener('focus', hold); range.addEventListener('blur', () => leave(0.8));
+  range.addEventListener('input', () => { hold(); ctl.target = +range.value; });
+
+  const free = () => { ctl.mode = 'free'; pose.on = false; u.uClip.value = 0; root.classList.add('intro-done'); if (!still) sweep(96, 0.5); };
   if (still || scrollY > innerHeight * 0.5) { u.uCar.value = 1; u.uGlow.value = 1; bar.x = spanX(50); free(); return; }
 
   const [W, H] = gl.size(), lw = Math.min(W * 0.82, H * 1.15, 860), home = $('#bar-logo').getBoundingClientRect();
